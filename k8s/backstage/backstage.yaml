@@ -17,6 +17,9 @@ spec:
         - name: backstage
           image: platform-hub:guest-auth-v1
           imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: backstage-github
           ports:
             - name: http
               containerPort: 7007
