@@ -265,7 +265,160 @@ export const scaffolderModuleJenkins = createBackendModule({
           },
         });
 
-        actions.addActions(githubBranchAction, jenkinsAction);
+
+        // Register service environments in the central GitOps repository
+        const gitopsRegistrationAction = createTemplateAction({
+          id: 'platform:register-gitops',
+          description: 'Create a GitOps registration PR in platform-hub',
+
+          schema: {
+            input: {
+              serviceName: (z) => z.string().min(1),
+              appRepoUrl: (z) => z.string().url(),
+              centralRepoUrl: (z) => z.string().url(),
+              environments: (z) => z.array(z.enum([
+                'dev', 'test', 'uat', 'loadtest', 'production'
+              ])).min(1),
+            },
+            output: {
+              pullRequestUrl: (z) => z.string(),
+              branchName: (z) => z.string(),
+            },
+          },
+
+          async handler(ctx) {
+            const {
+              serviceName,
+              appRepoUrl,
+              centralRepoUrl,
+              environments,
+            } = ctx.input;
+
+            const parsed = new URL(centralRepoUrl);
+            if (parsed.hostname !== 'github.com') {
+              throw new Error('Only github.com repositories are supported');
+            }
+
+            const parts = parsed.pathname.split('/').filter(Boolean);
+            if (parts.length !== 2) {
+              throw new Error('Invalid central GitHub repository URL');
+            }
+
+            const owner = parts[0];
+            const repo = parts[1].replace(/\.git$/, '');
+            const credentials = await githubCredentials.getCredentials({
+              url: centralRepoUrl,
+            });
+
+            const headers = {
+              ...(credentials.headers ?? {}),
+              ...(credentials.token && !credentials.headers?.Authorization
+                ? { Authorization: `Bearer ${credentials.token}` }
+                : {}),
+              Accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'Content-Type': 'application/json',
+            };
+
+            if (!credentials.token && !credentials.headers?.Authorization) {
+              throw new Error('GitHub credentials are missing for platform-hub');
+            }
+
+            const api = `https://api.github.com/repos/${owner}/${repo}`;
+            const branchName =
+              `platform/register-${serviceName}-${Date.now()}`;
+
+            const mainResponse = await fetch(
+              `${api}/git/ref/heads/main`,
+              { headers },
+            );
+
+            if (!mainResponse.ok) {
+              throw new Error(
+                `Could not read platform-hub main: HTTP ${mainResponse.status} - ${await mainResponse.text()}`,
+              );
+            }
+
+            const mainData = await mainResponse.json() as {
+              object: { sha: string };
+            };
+
+            const branchResponse = await fetch(`${api}/git/refs`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                ref: `refs/heads/${branchName}`,
+                sha: mainData.object.sha,
+              }),
+            });
+
+            if (!branchResponse.ok) {
+              throw new Error(
+                `Could not create GitOps branch: HTTP ${branchResponse.status} - ${await branchResponse.text()}`,
+              );
+            }
+
+            for (const environment of environments) {
+              const appName = `${serviceName}-${environment}`;
+              const registration = {
+                appName,
+                repoURL: appRepoUrl,
+                targetRevision: 'main',
+                path: `k8s/overlays/${environment}`,
+                namespace: `${serviceName}-${environment}`,
+              };
+
+              const filePath = `argocd/apps/${appName}.json`;
+              const content = Buffer.from(
+                `${JSON.stringify(registration, null, 2)}\n`,
+              ).toString('base64');
+
+              const fileResponse = await fetch(
+                `${api}/contents/${filePath}`,
+                {
+                  method: 'PUT',
+                  headers,
+                  body: JSON.stringify({
+                    message: `Register ${appName} in GitOps`,
+                    content,
+                    branch: branchName,
+                  }),
+                },
+              );
+
+              if (!fileResponse.ok) {
+                throw new Error(
+                  `Could not create ${filePath}: HTTP ${fileResponse.status} - ${await fileResponse.text()}`,
+                );
+              }
+            }
+
+            const prResponse = await fetch(`${api}/pulls`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                title: `Register ${serviceName} in GitOps`,
+                head: branchName,
+                base: 'main',
+                body: `Register ${serviceName} environments in the central GitOps repository.`,
+              }),
+            });
+
+            if (!prResponse.ok) {
+              throw new Error(
+                `Could not create GitOps PR: HTTP ${prResponse.status} - ${await prResponse.text()}`,
+              );
+            }
+
+            const prData = await prResponse.json() as { html_url: string };
+
+            ctx.output('pullRequestUrl', prData.html_url);
+            ctx.output('branchName', branchName);
+            logger.info(`Created GitOps registration PR: ${prData.html_url}`);
+          },
+        });
+
+        actions.addActions(githubBranchAction, jenkinsAction, gitopsRegistrationAction);
       },
     });
   },

@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "@backstage/backend-plugin-api": "^1.12.0",
+    "@backstage/integration": "^2.3.0",
     "@backstage/plugin-scaffolder-node": "^1.0.1"
   },
   "devDependencies": {

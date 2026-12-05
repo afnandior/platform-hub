@@ -160,6 +160,15 @@ spec:
         jobName: ${{ parameters.name }}
         repoUrl: ${{ steps.publish.output.remoteUrl }}
         branch: ${{ parameters.workingBranch }}
+    - id: register-gitops
+      name: Register Application in GitOps
+      action: platform:register-gitops
+      input:
+        serviceName: ${{ parameters.name }}
+        appRepoUrl: ${{ steps.publish.output.remoteUrl }}
+        centralRepoUrl: https://github.com/afnandior/platform-hub
+        environments: ${{ parameters.environments }}
+
     - id: register
       name: Register in Catalog
       action: catalog:register
@@ -182,6 +191,8 @@ spec:
         url: ${{ steps.publish.output.remoteUrl }}
       - title: Jenkins Job
         url: ${{ steps.jenkins.output.jobUrl }}
+      - title: GitOps Registration Pull Request
+        url: ${{ steps["register-gitops"].output.pullRequestUrl }}
       - title: Open in Catalog
         icon: catalog
         entityRef: ${{ steps.register.output.entityRef }}
