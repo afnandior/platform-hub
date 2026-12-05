@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: backstage
-          image: platform-hub:local
+          image: platform-hub:guest-auth-v1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
