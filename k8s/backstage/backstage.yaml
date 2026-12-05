@@ -55,3 +55,28 @@ spec:
       port: 7007
       targetPort: 7007
       protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: backstage
+  namespace: backstage
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - backstage.afnan.sysmav.org
+      secretName: backstage-tls
+  rules:
+    - host: backstage.afnan.sysmav.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backstage
+                port:
+                  number: 7007
