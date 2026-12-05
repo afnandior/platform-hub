@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: backstage
-          image: platform-hub:jenkins-v7
+          image: platform-hub:gitops-v1
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
