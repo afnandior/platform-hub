@@ -1,0 +1,11 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: platform-hub
+  description: Internal Developer Platform built with Backstage
+  annotations:
+    github.com/project-slug: afnandior/platform-hub
+spec:
+  type: website
+  lifecycle: experimental
+  owner: guests
