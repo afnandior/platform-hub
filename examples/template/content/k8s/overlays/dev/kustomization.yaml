@@ -7,3 +7,8 @@ resources:
   - ../../base
 
 nameSuffix: -dev
+
+images:
+  - name: app
+    newName: afnanmohamed/${{ values.name }}
+    newTag: "1"

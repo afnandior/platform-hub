@@ -28,8 +28,14 @@ spec:
         workingBranch:
           title: Working Branch
           type: string
-          description: 'Example: feature/inventory-api'
+          description: Select the working branch and its target environment
           default: dev
+          enum:
+            - dev
+            - test
+            - uat
+            - loadtest
+            - production
         environments:
           title: Target Environments
           type: array
@@ -85,7 +91,7 @@ spec:
 
     - id: fetch-dev
       name: Generate Dev Overlay
-      if: ${{ 'dev' in parameters.environments }}
+      if: ${{ 'dev' in parameters.environments or parameters.workingBranch == 'dev' }}
       action: fetch:template
       input:
         url: ./content/k8s/overlays/dev
@@ -95,7 +101,7 @@ spec:
 
     - id: fetch-test
       name: Generate Test Overlay
-      if: ${{ 'test' in parameters.environments }}
+      if: ${{ 'test' in parameters.environments or parameters.workingBranch == 'test' }}
       action: fetch:template
       input:
         url: ./content/k8s/overlays/test
@@ -105,7 +111,7 @@ spec:
 
     - id: fetch-uat
       name: Generate UAT Overlay
-      if: ${{ 'uat' in parameters.environments }}
+      if: ${{ 'uat' in parameters.environments or parameters.workingBranch == 'uat' }}
       action: fetch:template
       input:
         url: ./content/k8s/overlays/uat
@@ -115,7 +121,7 @@ spec:
 
     - id: fetch-loadtest
       name: Generate LoadTest Overlay
-      if: ${{ 'loadtest' in parameters.environments }}
+      if: ${{ 'loadtest' in parameters.environments or parameters.workingBranch == 'loadtest' }}
       action: fetch:template
       input:
         url: ./content/k8s/overlays/loadtest
@@ -125,7 +131,7 @@ spec:
 
     - id: fetch-production
       name: Generate Production Overlay
-      if: ${{ 'production' in parameters.environments }}
+      if: ${{ 'production' in parameters.environments or parameters.workingBranch == 'production' }}
       action: fetch:template
       input:
         url: ./content/k8s/overlays/production

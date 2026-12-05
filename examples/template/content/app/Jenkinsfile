@@ -36,5 +36,66 @@ pipeline {
                 }
             }
         }
+
+        stage('Update Kubernetes Image Tag') {
+            steps {
+                script {
+                    def targetBranch = params.TARGET_ENV?.trim()
+
+                    if (!targetBranch) {
+                        error('TARGET_ENV parameter is missing.')
+                    }
+
+                    def scmBranch = env.GIT_BRANCH?.replaceFirst(/^origin\//, '')
+
+                    if (!scmBranch || scmBranch != targetBranch) {
+                        error("Selected environment ${targetBranch} does not match checked-out branch ${scmBranch}")
+                    }
+
+                    def allowedEnvironments = [
+                        'dev', 'test', 'uat', 'loadtest', 'production'
+                    ]
+
+                    if (!allowedEnvironments.contains(targetBranch)) {
+                        error("Unsupported branch: ${targetBranch}")
+                    }
+
+                    def overlayFile =
+                        "k8s/overlays/${targetBranch}/kustomization.yaml"
+
+                    if (!fileExists(overlayFile)) {
+                        error("Overlay not found: ${overlayFile}")
+                    }
+
+                    echo "Branch: ${targetBranch}"
+                    echo "Target overlay: ${overlayFile}"
+                    echo "Image tag: ${IMAGE_TAG}"
+
+                    sh """
+                        sed -i 's/^    newTag:.*/    newTag: "${IMAGE_TAG}"/' '${overlayFile}'
+                    """
+
+                    withCredentials([usernamePassword(
+                        credentialsId: 'github-credentials',
+                        usernameVariable: 'GITHUB_USER',
+                        passwordVariable: 'GITHUB_TOKEN'
+                    )]) {
+                        sh """
+                            git config user.name "Jenkins"
+                            git config user.email "jenkins@localhost"
+                            git add '${overlayFile}'
+
+                            if ! git diff --cached --quiet; then
+                                git commit -m "Update ${targetBranch} image to ${IMAGE_TAG}"
+                                AUTH=\$(printf '%s' "\$GITHUB_USER:\$GITHUB_TOKEN" | base64 -w0)
+                                git -c http.extraheader="AUTHORIZATION: basic \$AUTH" push origin HEAD:${targetBranch}
+                            else
+                                echo "No manifest changes to commit."
+                            fi
+                        """
+                    }
+                }
+            }
+        }
     }
 }
