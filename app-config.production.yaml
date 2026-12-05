@@ -54,3 +54,8 @@ catalog:
       target: ./examples/org.yaml
       rules:
         - allow: [User, Group]
+
+jenkins:
+  baseUrl: https://jenkins.afnan.sysmav.org
+  username: ${JENKINS_USERNAME}
+  apiKey: ${JENKINS_API_TOKEN}

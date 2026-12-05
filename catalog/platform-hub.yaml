@@ -5,6 +5,7 @@ metadata:
   description: Internal Developer Platform built with Backstage
   annotations:
     github.com/project-slug: afnandior/platform-hub
+    jenkins.io/job-full-name: platform-hub-test
 spec:
   type: website
   lifecycle: experimental

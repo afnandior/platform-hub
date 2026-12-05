@@ -15,11 +15,13 @@ spec:
     spec:
       containers:
         - name: backstage
-          image: platform-hub:guest-auth-v1
+          image: platform-hub:jenkins-v1
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
                 name: backstage-github
+            - secretRef:
+                name: backstage-jenkins
           ports:
             - name: http
               containerPort: 7007
