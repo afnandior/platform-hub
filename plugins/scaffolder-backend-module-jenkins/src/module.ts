@@ -1,3 +1,4 @@
+
 import {
   coreServices,
   createBackendModule,
@@ -7,6 +8,11 @@ import {
   createTemplateAction,
   scaffolderActionsExtensionPoint,
 } from '@backstage/plugin-scaffolder-node';
+
+import {
+  ScmIntegrations,
+  DefaultGithubCredentialsProvider,
+} from '@backstage/integration';
 
 export const scaffolderModuleJenkins = createBackendModule({
   pluginId: 'scaffolder',
@@ -21,6 +27,153 @@ export const scaffolderModuleJenkins = createBackendModule({
       },
 
       async init({ actions, config, logger }) {
+        // GitHub credentials provider
+        const integrations = ScmIntegrations.fromConfig(config);
+        const githubCredentials =
+          DefaultGithubCredentialsProvider.fromIntegrations(integrations);
+
+        // GitHub branch creation action
+        const githubBranchAction = createTemplateAction({
+          id: 'github:create-branch',
+          description: 'Create a GitHub branch from a source branch',
+
+          schema: {
+            input: {
+              repoUrl: (z) => z.string().url(),
+              branchName: (z) => z.string().min(1),
+              sourceBranch: (z) => z.string().default('main'),
+            },
+            output: {
+              branchUrl: (z) => z.string(),
+              commitSha: (z) => z.string(),
+            },
+          },
+
+          async handler(ctx) {
+            const { repoUrl, branchName, sourceBranch } = ctx.input;
+
+            const parsedUrl = new URL(repoUrl);
+
+            if (parsedUrl.hostname !== 'github.com') {
+              throw new Error('Only github.com repositories are supported');
+            }
+
+            const parts = parsedUrl.pathname
+              .split('/')
+              .filter(Boolean);
+
+            if (parts.length !== 2) {
+              throw new Error('Invalid GitHub repository URL');
+            }
+
+            const owner = parts[0];
+            const repo = parts[1].replace(/\.git$/, '');
+
+            const credentials = await githubCredentials.getCredentials({
+              url: repoUrl,
+            });
+
+            const authHeaders = {
+              ...(credentials.headers ?? {}),
+              ...(credentials.token && !credentials.headers?.Authorization
+                ? { Authorization: `Bearer ${credentials.token}` }
+                : {}),
+              Accept: 'application/vnd.github+json',
+              'X-GitHub-Api-Version': '2022-11-28',
+              'Content-Type': 'application/json',
+            };
+
+            if (!credentials.token && !credentials.headers?.Authorization) {
+              throw new Error('GitHub credentials are missing');
+            }
+
+            const apiUrl =
+              `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+
+            // Check whether target branch already exists
+            const encodedTargetBranch = branchName
+              .split('/')
+              .map(encodeURIComponent)
+              .join('/');
+
+            const targetResponse = await fetch(
+              `${apiUrl}/git/ref/heads/${encodedTargetBranch}`,
+              { headers: authHeaders },
+            );
+
+            if (targetResponse.ok) {
+              const targetData = (await targetResponse.json()) as {
+                object: { sha: string };
+              };
+
+              const branchUrl =
+                `https://github.com/${owner}/${repo}/tree/${branchName}`;
+
+              ctx.output('branchUrl', branchUrl);
+              ctx.output('commitSha', targetData.object.sha);
+
+              logger.info(`GitHub branch already exists: ${branchName}`);
+              return;
+            }
+
+            if (targetResponse.status !== 404) {
+              throw new Error(
+                `Failed to check target branch: HTTP ${targetResponse.status}`,
+              );
+            }
+
+            // Get source branch commit
+            const encodedSourceBranch = sourceBranch
+              .split('/')
+              .map(encodeURIComponent)
+              .join('/');
+
+            const sourceResponse = await fetch(
+              `${apiUrl}/git/ref/heads/${encodedSourceBranch}`,
+              {
+                headers: authHeaders,
+              },
+            );
+
+            if (!sourceResponse.ok) {
+              throw new Error(
+                `Failed to get source branch: HTTP ${sourceResponse.status} - ${await sourceResponse.text()}`,
+              );
+            }
+
+            const sourceData = (await sourceResponse.json()) as {
+              object: { sha: string };
+            };
+
+            const commitSha = sourceData.object.sha;
+
+            // Create target branch
+            const createResponse = await fetch(`${apiUrl}/git/refs`, {
+              method: 'POST',
+              headers: authHeaders,
+              body: JSON.stringify({
+                ref: `refs/heads/${branchName}`,
+                sha: commitSha,
+              }),
+            });
+
+            if (!createResponse.ok) {
+              throw new Error(
+                `Failed to create branch: HTTP ${createResponse.status} - ${await createResponse.text()}`,
+              );
+            }
+
+            const branchUrl =
+              `https://github.com/${owner}/${repo}/tree/${branchName}`;
+
+            ctx.output('branchUrl', branchUrl);
+            ctx.output('commitSha', commitSha);
+
+            logger.info(`Created GitHub branch: ${branchName}`);
+          },
+        });
+
+        // Existing Jenkins action
         const jenkinsAction = createTemplateAction({
           id: 'jenkins:create-job',
           description: 'Create a Jenkins Pipeline job',
@@ -101,7 +254,7 @@ export const scaffolderModuleJenkins = createBackendModule({
           },
         });
 
-        actions.addActions(jenkinsAction);
+        actions.addActions(githubBranchAction, jenkinsAction);
       },
     });
   },

@@ -4,22 +4,55 @@ metadata:
   name: example-nodejs-template
   title: Example Node.js Template
   description: Create a Node.js service with Jenkins CI
-
 spec:
   owner: user:guest
   type: service
-
   parameters:
     - title: Service Information
       required:
         - name
+        - sourceBranch
+        - workingBranch
+        - environments
       properties:
         name:
           title: Service Name
           type: string
           description: Unique name of the component
           ui:field: EntityNamePicker
-
+        sourceBranch:
+          title: Source Branch
+          type: string
+          description: Existing branch to create the working branch from
+          default: main
+        workingBranch:
+          title: Working Branch
+          type: string
+          description: 'Example: feature/inventory-api'
+          default: dev
+        environments:
+          title: Target Environments
+          type: array
+          description: Select the environments required for this service
+          uniqueItems: true
+          minItems: 1
+          items:
+            type: string
+            enum:
+              - dev
+              - test
+              - uat
+              - loadtest
+              - production
+            enumNames:
+              - Development
+              - Test
+              - UAT
+              - LoadTest
+              - Production
+          ui:widget: checkboxes
+          default:
+            - dev
     - title: GitHub Repository
       required:
         - repoUrl
@@ -31,16 +64,74 @@ spec:
           ui:options:
             allowedHosts:
               - github.com
-
   steps:
-    - id: fetch-base
-      name: Generate Service Files
+    - id: fetch-app
+      name: Generate Application Files
       action: fetch:template
       input:
-        url: ./content
+        url: ./content/app
+        targetPath: .
         values:
           name: ${{ parameters.name }}
 
+    - id: fetch-k8s-base
+      name: Generate Kubernetes Base
+      action: fetch:template
+      input:
+        url: ./content/k8s/base
+        targetPath: k8s/base
+        values:
+          name: ${{ parameters.name }}
+
+    - id: fetch-dev
+      name: Generate Dev Overlay
+      if: ${{ 'dev' in parameters.environments }}
+      action: fetch:template
+      input:
+        url: ./content/k8s/overlays/dev
+        targetPath: k8s/overlays/dev
+        values:
+          name: ${{ parameters.name }}
+
+    - id: fetch-test
+      name: Generate Test Overlay
+      if: ${{ 'test' in parameters.environments }}
+      action: fetch:template
+      input:
+        url: ./content/k8s/overlays/test
+        targetPath: k8s/overlays/test
+        values:
+          name: ${{ parameters.name }}
+
+    - id: fetch-uat
+      name: Generate UAT Overlay
+      if: ${{ 'uat' in parameters.environments }}
+      action: fetch:template
+      input:
+        url: ./content/k8s/overlays/uat
+        targetPath: k8s/overlays/uat
+        values:
+          name: ${{ parameters.name }}
+
+    - id: fetch-loadtest
+      name: Generate LoadTest Overlay
+      if: ${{ 'loadtest' in parameters.environments }}
+      action: fetch:template
+      input:
+        url: ./content/k8s/overlays/loadtest
+        targetPath: k8s/overlays/loadtest
+        values:
+          name: ${{ parameters.name }}
+
+    - id: fetch-production
+      name: Generate Production Overlay
+      if: ${{ 'production' in parameters.environments }}
+      action: fetch:template
+      input:
+        url: ./content/k8s/overlays/production
+        targetPath: k8s/overlays/production
+        values:
+          name: ${{ parameters.name }}
     - id: publish
       name: Publish to GitHub
       action: publish:github
@@ -48,22 +139,27 @@ spec:
         description: Node.js service ${{ parameters.name }}
         repoUrl: ${{ parameters.repoUrl }}
         defaultBranch: main
-
+    - id: create-branch
+      name: Create Working Branch
+      if: ${{ parameters.workingBranch != parameters.sourceBranch }}
+      action: github:create-branch
+      input:
+        repoUrl: ${{ steps.publish.output.remoteUrl }}
+        branchName: ${{ parameters.workingBranch }}
+        sourceBranch: ${{ parameters.sourceBranch }}
     - id: jenkins
       name: Create Jenkins Pipeline
       action: jenkins:create-job
       input:
         jobName: ${{ parameters.name }}
         repoUrl: ${{ steps.publish.output.remoteUrl }}
-        branch: main
-
+        branch: ${{ parameters.workingBranch }}
     - id: register
       name: Register in Catalog
       action: catalog:register
       input:
         repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
         catalogInfoPath: /catalog-info.yaml
-
     - id: notify
       name: Notify
       action: notification:send
@@ -74,7 +170,6 @@ spec:
         title: Template executed
         info: Repository and Jenkins job created
         severity: normal
-
   output:
     links:
       - title: GitHub Repository
