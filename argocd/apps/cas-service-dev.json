@@ -1,0 +1,7 @@
+{
+  "appName": "cas-service-dev",
+  "repoURL": "https://github.com/afnandior/cas-service.git",
+  "targetRevision": "main",
+  "path": "k8s/overlays/dev",
+  "namespace": "cas-service-dev"
+}
