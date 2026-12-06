@@ -1,0 +1,7 @@
+{
+  "appName": "ali-service-dev",
+  "repoURL": "https://github.com/afnandior/ali-service.git",
+  "targetRevision": "main",
+  "path": "k8s/overlays/dev",
+  "namespace": "ali-service-dev"
+}
