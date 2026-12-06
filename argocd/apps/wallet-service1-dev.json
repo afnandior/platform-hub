@@ -2,6 +2,6 @@
   "appName": "wallet-service1-dev",
   "repoURL": "https://github.com/afnandior/wallet-service1.git",
   "targetRevision": "main",
-  "path": "k8s/overlays/dev",
+  "manifestPath": "k8s/overlays/dev",
   "namespace": "wallet-service1-dev"
 }
