@@ -1,0 +1,7 @@
+{
+  "appName": "nancy-service-dev",
+  "repoURL": "https://github.com/afnandior/nancy-service.git",
+  "targetRevision": "main",
+  "path": "k8s/overlays/dev",
+  "namespace": "nancy-service-dev"
+}
