@@ -1,0 +1,7 @@
+{
+  "appName": "nada-dev",
+  "repoURL": "https://github.com/afnandior/nada.git",
+  "targetRevision": "main",
+  "path": "k8s/overlays/dev",
+  "namespace": "nada-dev"
+}
