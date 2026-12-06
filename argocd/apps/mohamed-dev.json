@@ -1,0 +1,7 @@
+{
+  "appName": "mohamed-dev",
+  "repoURL": "https://github.com/afnandior/mohamed-servive.git",
+  "targetRevision": "main",
+  "path": "k8s/overlays/dev",
+  "namespace": "mohamed-dev"
+}
