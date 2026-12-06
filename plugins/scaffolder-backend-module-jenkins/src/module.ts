@@ -364,7 +364,7 @@ export const scaffolderModuleJenkins = createBackendModule({
                 appName,
                 repoURL: appRepoUrl,
                 targetRevision: 'main',
-                path: `k8s/overlays/${environment}`,
+                manifestPath: `k8s/overlays/${environment}`,
                 namespace: `${serviceName}-${environment}`,
               };
 
