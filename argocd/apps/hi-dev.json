@@ -1,0 +1,7 @@
+{
+  "appName": "hi-dev",
+  "repoURL": "https://github.com/afnandior/hi.git",
+  "targetRevision": "main",
+  "path": "k8s/overlays/dev",
+  "namespace": "hi-dev"
+}
